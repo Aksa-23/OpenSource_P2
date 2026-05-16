@@ -1,0 +1,6 @@
+#!/bin/bash
+# analyse - Data analysis script for trending YouTube video statistics
+# CITS4407 Assignment 2, Semester 1 2026
+# Usage: ./analyse <cleaned_csv_file>
+
+echo "TODO: implement"
