@@ -34,3 +34,41 @@ if [ "$HEADER_FIELD_COUNT" -ne 7 ]; then
 fi
 
 echo "TODO: cleaning logic"
+
+# --- Data Cleaning ---
+
+OUTPUT_FILE="trending_videos_clean.csv"
+
+# Write the new 6-column header (ratings_disabled col 7 will be dropped later)
+echo "video_id,publish_date,views,likes,dislikes,comments_disabled" > "$OUTPUT_FILE"
+
+# Process data rows (skip header)
+tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
+{
+    # Drop rows with wrong number of fields
+    if (NF != 7) next
+
+    # Trim whitespace from every field; drop row if any field is empty
+    has_empty = 0
+    for (i = 1; i <= NF; i++) {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
+        if ($i == "") {
+            has_empty = 1
+            break
+        }
+    }
+    if (has_empty) next
+
+    # Drop rows where likes or dislikes equal zero
+    if ($4 + 0 == 0 || $5 + 0 == 0) next
+
+    # TODO: strip time from publish_date
+    # TODO: drop ratings_disabled column
+
+    # Deduplicate: skip rows already seen (keep first occurrence)
+    row = $1 OFS $2 OFS $3 OFS $4 OFS $5 OFS $6 OFS $7
+    if (seen[row]++) next
+
+    print
+}
+' >> "$OUTPUT_FILE"
