@@ -1,6 +1,6 @@
 #!/bin/bash
 # clean - Data cleaning script for trending YouTube video statistics
 # CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./clean <input_csv_file>
+# Usage: ./clean trending_videos_unclean.csv
 
 echo "TODO: implement"
