@@ -3,4 +3,34 @@
 # CITS4407 Assignment 2, Semester 1 2026
 # Usage: ./clean trending_videos_unclean.csv
 
-echo "TODO: implement"
+# --- Error Checking ---
+
+if [ $# -eq 0 ]; then
+    echo "ERROR: No input CSV file provided"
+    exit 1
+fi
+
+INPUT_FILE="$1"
+
+if [ ! -f "$INPUT_FILE" ]; then
+    echo "ERROR: Input file not found in the current directory"
+    exit 1
+fi
+
+if [[ "$INPUT_FILE" != *.csv ]]; then
+    echo "ERROR: Input file expected in a CSV format"
+    exit 1
+fi
+
+if [ ! -s "$INPUT_FILE" ]; then
+    echo "ERROR: Empty file provided"
+    exit 1
+fi
+
+HEADER_FIELD_COUNT=$(head -1 "$INPUT_FILE" | awk -F',' '{print NF}')
+if [ "$HEADER_FIELD_COUNT" -ne 7 ]; then
+    echo "ERROR: Expected 7 columns in the header"
+    exit 1
+fi
+
+echo "TODO: cleaning logic"
