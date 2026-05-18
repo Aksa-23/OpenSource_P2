@@ -22,4 +22,25 @@ if [ ! -s "$INPUT_FILE" ]; then
     exit 1
 fi
 
-echo "TODO: analysis tasks"
+# --- Task 1: Most frequent video_id ---
+# Count occurrences of each video_id; print all IDs tied at the maximum count
+awk -F',' '
+NR > 1 {
+    freq[$1]++
+}
+END {
+    max_freq = 0
+    for (id in freq) {
+        if (freq[id] > max_freq) max_freq = freq[id]
+    }
+    result = ""
+    for (id in freq) {
+        if (freq[id] == max_freq) {
+            result = (result == "") ? id : result ", " id
+        }
+    }
+    print "Most frequent video, ID: " result
+}
+' "$INPUT_FILE"
+
+echo "TODO: remaining tasks"
