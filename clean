@@ -1,7 +1,7 @@
 #!/bin/bash
 # clean - Data cleaning script for trending YouTube video statistics
 # CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./clean trending_videos_unclean.csv
+# Usage: ./clean <input_csv_file>
 
 # --- Error Checking ---
 
@@ -33,22 +33,26 @@ if [ "$HEADER_FIELD_COUNT" -ne 7 ]; then
     exit 1
 fi
 
-echo "TODO: cleaning logic"
-
 # --- Data Cleaning ---
 
 OUTPUT_FILE="trending_videos_clean.csv"
 
-# Write the new 6-column header (ratings_disabled col 7 will be dropped later)
+# Write the new 6-column header (ratings_disabled, col 7, is dropped)
 echo "video_id,publish_date,views,likes,dislikes,comments_disabled" > "$OUTPUT_FILE"
 
-# Process data rows (skip header)
+# Process all data rows (skip header) through awk:
+#   1 - Drop rows where field count != 7
+#   2 - Drop rows containing any empty/whitespace-only field
+#   3 - Drop rows where likes ($4) or dislikes ($5) equal zero
+#   4 - Strip time from publish_date e.g. 2009-09-18T15:36:33.000Z -> 2009-09-18
+#   5 - Deduplicate: skip rows already seen (preserve first occurrence)
+#   6 - Output 6 columns only (excluding ratings_disabled, col 7)
 tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
 {
-    # Drop rows with wrong number of fields
+    # Step 1: discard rows with the wrong number of fields
     if (NF != 7) next
 
-    # Trim whitespace from every field; drop row if any field is empty
+    # Step 2: trim whitespace from every field; discard row if any field is empty
     has_empty = 0
     for (i = 1; i <= NF; i++) {
         gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
@@ -59,16 +63,18 @@ tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
     }
     if (has_empty) next
 
-    # Drop rows where likes or dislikes equal zero
+    # Step 3: discard rows where likes or dislikes are zero
     if ($4 + 0 == 0 || $5 + 0 == 0) next
 
-    # TODO: strip time from publish_date
-    # TODO: drop ratings_disabled column
+    # Step 4: strip time from publish_date (split on "T", keep date part only)
+    split($2, date_parts, "T")
+    $2 = date_parts[1]
 
-    # Deduplicate: skip rows already seen (keep first occurrence)
-    row = $1 OFS $2 OFS $3 OFS $4 OFS $5 OFS $6 OFS $7
+    # Step 5: build the 6-column row string and skip if already seen
+    row = $1 OFS $2 OFS $3 OFS $4 OFS $5 OFS $6
     if (seen[row]++) next
 
-    print
+    # Step 6: print 6 columns (col 7 ratings_disabled is excluded)
+    print $1, $2, $3, $4, $5, $6
 }
 ' >> "$OUTPUT_FILE"
