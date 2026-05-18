@@ -23,7 +23,6 @@ if [ ! -s "$INPUT_FILE" ]; then
 fi
 
 # --- Task 1: Most frequent video_id ---
-# Count occurrences of each video_id; print all IDs tied at the maximum count
 awk -F',' '
 NR > 1 {
     freq[$1]++
@@ -40,6 +39,18 @@ END {
         }
     }
     print "Most frequent video, ID: " result
+}
+' "$INPUT_FILE"
+
+# --- Task 2: Mean number of views ---
+# Sum all view counts and divide by the number of data rows
+awk -F',' '
+NR > 1 {
+    total_views += $3
+    row_count++
+}
+END {
+    printf "Mean number of views: %.2f\n", total_views / row_count
 }
 ' "$INPUT_FILE"
 
