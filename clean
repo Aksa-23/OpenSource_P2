@@ -53,6 +53,7 @@ tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
     if (NF != 7) next
 
     # Step 2: trim whitespace from every field; discard row if any field is empty
+    #         (this also covers rows with no video_id, per cleaning requirement)
     has_empty = 0
     for (i = 1; i <= NF; i++) {
         gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
