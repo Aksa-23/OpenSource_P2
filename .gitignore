@@ -1,0 +1,8 @@
+# Ignore input/output CSV files
+*.csv
+
+# Ignore assignment spec PDF
+*.pdf
+
+# Ignore macOS junk files
+.DS_Store
