@@ -1,7 +1,9 @@
 #!/bin/bash
 # clean - Data cleaning script for trending YouTube video statistics
 # CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./clean <input_csv_file>
+# Usage: ./clean trending_videos_clean.csv
+# Name: Aksa Benny, Student ID: 24505099
+# Created: 2026-06-16, Last Modified: 2026-06-21
 
 # --- Error Checking ---
 

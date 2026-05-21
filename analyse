@@ -1,7 +1,9 @@
 #!/bin/bash
 # analyse - Data analysis script for trending YouTube video statistics
 # CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./analyse <cleaned_csv_file>
+# Usage: ./analyse trending_videos_unclean.csv
+# Name: Aksa Benny, Student ID: 24505099
+# Created: 2026-06-16, Last Modified: 2026-06-21
 
 # --- Error Checking ---
 
