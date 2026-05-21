@@ -1,12 +1,19 @@
 #!/bin/bash
-# clean - Data cleaning script for trending YouTube video statistics
-# CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./clean trending_videos_clean.csv
+# =============================================================================
+# clean - Data Cleaning Script for Trending YouTube Video Statistics
+# =============================================================================
+# CITS4407 Open Source Tools and Scripting, Semester 1 2026
+# Assignment 2, Question 1
 # Name: Aksa Benny, Student ID: 24505099
-# Created: 2026-06-16, Last Modified: 2026-06-21
+# Created: 2026-05-16, Last Modified: 2026-05-21
+#
+# Usage:  ./clean <input_csv_file>
+# Output: trending_videos_clean.csv written to the current directory
+# =============================================================================
 
 # --- Error Checking ---
 
+# Error 1: No input file argument provided
 if [ $# -eq 0 ]; then
     echo "ERROR: No input CSV file provided" >&2
     exit 1
@@ -14,21 +21,25 @@ fi
 
 INPUT_FILE="$1"
 
+# Error 2: Input file does not exist in the current directory
 if [ ! -f "$INPUT_FILE" ]; then
     echo "ERROR: Input file not found in the current directory" >&2
     exit 1
 fi
 
+# Error 3: Input file does not have a .csv extension
 if [[ "$INPUT_FILE" != *.csv ]]; then
     echo "ERROR: Input file expected in a CSV format" >&2
     exit 1
 fi
 
+# Error 4: Input file is empty (zero bytes)
 if [ ! -s "$INPUT_FILE" ]; then
     echo "ERROR: Empty file provided" >&2
     exit 1
 fi
 
+# Error 5: Header row does not contain exactly 7 comma-separated fields
 HEADER_FIELD_COUNT=$(head -1 "$INPUT_FILE" | awk -F',' '{print NF}')
 if [ "$HEADER_FIELD_COUNT" -ne 7 ]; then
     echo "ERROR: Expected 7 columns in the header" >&2
@@ -39,23 +50,40 @@ fi
 
 OUTPUT_FILE="trending_videos_clean.csv"
 
-# Write the new 6-column header (ratings_disabled, col 7, is dropped)
+# Write the new 6-column header (ratings_disabled is dropped)
 echo "video_id,publish_date,views,likes,dislikes,comments_disabled" > "$OUTPUT_FILE"
 
-# Process all data rows (skip header) through awk:
-#   1 - Drop rows where field count != 7
-#   2 - Drop rows containing any empty/whitespace-only field
-#   3 - Drop rows where likes ($4) or dislikes ($5) equal zero
-#   4 - Strip time from publish_date e.g. 2009-09-18T15:36:33.000Z -> 2009-09-18
-#   5 - Deduplicate: skip rows already seen (preserve first occurrence)
-#   6 - Output 6 columns only (excluding ratings_disabled, col 7)
-tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
-{
-    # Step 1: discard rows with the wrong number of fields
+# Process all data rows through awk:
+#   Step 1 - Detect column positions dynamically from the header row
+#   Step 2 - Drop rows where field count != 7
+#   Step 3 - Drop rows with any empty/whitespace-only field (Clarification 1)
+#             (this also covers rows with no video_id)
+#   Step 4 - Drop rows where likes or dislikes equal zero
+#   Step 5 - Strip time from publish_date: 2009-09-18T15:36:33.000Z -> 2009-09-18
+#   Step 6 - Deduplicate: skip rows already seen (preserve first occurrence)
+#   Step 7 - Print 6 columns, excluding ratings_disabled
+awk -F',' -v OFS=',' '
+
+NR == 1 {
+    # Step 1: detect column positions dynamically from the header row
+    for (i = 1; i <= NF; i++) {
+        if ($i == "video_id")          video_id_col          = i
+        if ($i == "publish_date")      publish_date_col      = i
+        if ($i == "views")             views_col             = i
+        if ($i == "likes")             likes_col             = i
+        if ($i == "dislikes")          dislikes_col          = i
+        if ($i == "comments_disabled") comments_disabled_col = i
+    }
+    next
+}
+
+NR > 1 {
+    # Step 2: discard rows with the wrong number of fields
     if (NF != 7) next
 
-    # Step 2: trim whitespace from every field; discard row if any field is empty
-    #         (this also covers rows with no video_id, per cleaning requirement)
+    # Step 3: trim whitespace and discard row if any field is empty
+    # Per Clarification 1: delete rows with ANY empty field, not just wrong column count
+    # This also handles rows missing a video_id
     has_empty = 0
     for (i = 1; i <= NF; i++) {
         gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
@@ -66,18 +94,18 @@ tail -n +2 "$INPUT_FILE" | awk -F',' -v OFS=',' '
     }
     if (has_empty) next
 
-    # Step 3: discard rows where likes or dislikes are zero
-    if ($4 + 0 == 0 || $5 + 0 == 0) next
+    # Step 4: discard rows where likes or dislikes are zero
+    if ($likes_col + 0 == 0 || $dislikes_col + 0 == 0) next
 
-    # Step 4: strip time from publish_date (split on "T", keep date part only)
-    split($2, date_parts, "T")
-    $2 = date_parts[1]
+    # Step 5: strip time portion from publish_date (keep everything before "T")
+    split($publish_date_col, date_parts, "T")
+    $publish_date_col = date_parts[1]
 
-    # Step 5: build the 6-column row string and skip if already seen
-    row = $1 OFS $2 OFS $3 OFS $4 OFS $5 OFS $6
+    # Step 6: deduplicate — skip if this exact row has been seen before
+    row = $video_id_col OFS $publish_date_col OFS $views_col OFS $likes_col OFS $dislikes_col OFS $comments_disabled_col
     if (seen[row]++) next
 
-    # Step 6: print 6 columns (col 7 ratings_disabled is excluded)
-    print $1, $2, $3, $4, $5, $6
+    # Step 7: print the 6 cleaned columns (ratings_disabled is excluded)
+    print $video_id_col, $publish_date_col, $views_col, $likes_col, $dislikes_col, $comments_disabled_col
 }
-' >> "$OUTPUT_FILE"
+' "$INPUT_FILE" >> "$OUTPUT_FILE"
