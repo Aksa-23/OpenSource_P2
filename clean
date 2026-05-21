@@ -5,7 +5,7 @@
 # CITS4407 Open Source Tools and Scripting, Semester 1 2026
 # Assignment 2, Question 1
 # Name: Aksa Benny, Student ID: 24505099
-# Created: 2026-05-16, Last Modified: 2026-05-21
+# Created: 2026-06-16, Last Modified: 2026-05-21
 #
 # Usage:  ./clean <input_csv_file>
 # Output: trending_videos_clean.csv written to the current directory
@@ -58,7 +58,8 @@ echo "video_id,publish_date,views,likes,dislikes,comments_disabled" > "$OUTPUT_F
 #   Step 2 - Drop rows where field count != 7
 #   Step 3 - Drop rows with any empty/whitespace-only field (Clarification 1)
 #             (this also covers rows with no video_id)
-#   Step 4 - Drop rows where likes or dislikes equal zero
+#   Step 4 - Drop rows where likes or dislikes are not valid positive integers
+#             (regex check is more robust than arithmetic, catches non-numeric values)
 #   Step 5 - Strip time from publish_date: 2009-09-18T15:36:33.000Z -> 2009-09-18
 #   Step 6 - Deduplicate: skip rows already seen (preserve first occurrence)
 #   Step 7 - Print 6 columns, excluding ratings_disabled
@@ -94,8 +95,9 @@ NR > 1 {
     }
     if (has_empty) next
 
-    # Step 4: discard rows where likes or dislikes are zero
-    if ($likes_col + 0 == 0 || $dislikes_col + 0 == 0) next
+    # Step 4: discard rows where likes or dislikes are zero or non-numeric
+    # Regex ensures values are positive integers only
+    if ($likes_col !~ /^[1-9][0-9]*$/ || $dislikes_col !~ /^[1-9][0-9]*$/) next
 
     # Step 5: strip time portion from publish_date (keep everything before "T")
     split($publish_date_col, date_parts, "T")
