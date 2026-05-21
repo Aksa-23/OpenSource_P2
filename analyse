@@ -1,12 +1,30 @@
 #!/bin/bash
-# analyse - Data analysis script for trending YouTube video statistics
-# CITS4407 Assignment 2, Semester 1 2026
-# Usage: ./analyse trending_videos_unclean.csv
+# =============================================================================
+# analyse - Data Analysis Script for Cleaned YouTube Video Statistics
+# =============================================================================
+# CITS4407 Open Source Tools and Scripting, Semester 1 2026
+# Assignment 2, Question 2
 # Name: Aksa Benny, Student ID: 24505099
-# Created: 2026-06-16, Last Modified: 2026-06-21
+# Created: 2026-06-16, Last Modified: 2026-05-21
+#
+# Usage:  ./analyse <cleaned_csv_file>
+# Output: Results printed to standard output
+#
+# Calculates and prints:
+#   1. video_id with the most occurrences
+#   2. Mean number of views (2 decimal places)
+#   3. video_id with the maximum number of dislikes
+#   4. video_id and publish_date with the highest engagement rate
+#        engagement rate = (likes + dislikes) / views
+#   5. video_id and publish_date with the least net sentiment rate
+#        net sentiment rate = (likes - dislikes) / views
+#
+# Ties: all tied entries are printed.
+# =============================================================================
 
 # --- Error Checking ---
 
+# Error 1: No input file argument provided
 if [ $# -eq 0 ]; then
     echo "ERROR: No input CSV file provided" >&2
     exit 1
@@ -14,117 +32,100 @@ fi
 
 INPUT_FILE="$1"
 
+# Error 2: Input file not found
 if [ ! -f "$INPUT_FILE" ]; then
     echo "ERROR: Input file not found in the current directory" >&2
     exit 1
 fi
 
+# Error 3: Input file is empty
 if [ ! -s "$INPUT_FILE" ]; then
     echo "ERROR: Empty file provided" >&2
     exit 1
 fi
 
-# --- Task 1: Most frequent video_id ---
+# --- Analysis: single awk pass over the entire file ---
+# Reading the file once improves efficiency over multiple separate awk calls
 awk -F',' '
-NR > 1 {
-    freq[$1]++
+BEGIN {
+    # Initialise counters and tracking variables
+    total_views    = 0
+    row_count      = 0
+    max_dislikes   = -1
+    max_engagement = -1
+    # Sentiment rate always ranges from -1 to 1, so 2 is a safe initial minimum
+    min_sentiment  = 2
 }
-END {
-    max_freq = 0
-    for (id in freq) {
-        if (freq[id] > max_freq) max_freq = freq[id]
+
+NR == 1 {
+    # Detect column positions dynamically from the header row
+    for (i = 1; i <= NF; i++) {
+        if ($i == "video_id")     video_id_col     = i
+        if ($i == "publish_date") publish_date_col = i
+        if ($i == "views")        views_col        = i
+        if ($i == "likes")        likes_col        = i
+        if ($i == "dislikes")     dislikes_col     = i
     }
-    result = ""
-    for (id in freq) {
-        if (freq[id] == max_freq) {
-            result = (result == "") ? id : result ", " id
+    next
+}
+
+NR > 1 {
+    # Task 1: count occurrences of each video_id
+    freq[$video_id_col]++
+
+    # Task 2: accumulate total views for mean calculation
+    total_views += $views_col
+    row_count++
+
+    # Task 3: track video with maximum dislikes (handle ties)
+    dislike_count = $dislikes_col + 0
+    if (dislike_count > max_dislikes) {
+        max_dislikes    = dislike_count
+        max_dislike_ids = $video_id_col
+    } else if (dislike_count == max_dislikes) {
+        max_dislike_ids = max_dislike_ids ", " $video_id_col
+    }
+
+    # Tasks 4 and 5: skip rows where views == 0 to avoid division by zero
+    if ($views_col + 0 > 0) {
+
+        # Task 4: highest engagement rate = (likes + dislikes) / views
+        engagement_rate = ($likes_col + $dislikes_col) / $views_col
+        if (engagement_rate > max_engagement) {
+            max_engagement     = engagement_rate
+            max_engagement_ids = $video_id_col ", dated: " $publish_date_col
+        } else if (engagement_rate == max_engagement) {
+            max_engagement_ids = max_engagement_ids "\nHighest engagement rate video, ID: " $video_id_col ", dated: " $publish_date_col
+        }
+
+        # Task 5: least net sentiment rate = (likes - dislikes) / views
+        sentiment_rate = ($likes_col - $dislikes_col) / $views_col
+        if (sentiment_rate < min_sentiment) {
+            min_sentiment     = sentiment_rate
+            min_sentiment_ids = $video_id_col ", dated: " $publish_date_col
+        } else if (sentiment_rate == min_sentiment) {
+            min_sentiment_ids = min_sentiment_ids "\nLeast sentiment rate video, ID: " $video_id_col ", dated: " $publish_date_col
         }
     }
-    print "Most frequent video, ID: " result
 }
-' "$INPUT_FILE"
 
-# --- Task 2: Mean number of views ---
-awk -F',' '
-NR > 1 {
-    total_views += $3
-    row_count++
-}
 END {
-    printf "Mean number of views: %.2f\n", total_views / row_count
-}
-' "$INPUT_FILE"
+    # Task 1: find the most frequent video_id
+    max_freq = 0
+    for (id in freq) {
+        if (freq[id] > max_freq) {
+            max_freq     = freq[id]
+            most_freq_id = id
+        } else if (freq[id] == max_freq) {
+            most_freq_id = most_freq_id ", " id
+        }
+    }
 
-# --- Task 3: Video with maximum dislikes ---
-# Track the running maximum; accumulate all IDs that match it (tie handling)
-awk -F',' '
-NR > 1 {
-    d = $5 + 0
-    if (!initialized || d > max_dislikes) {
-        max_dislikes = d
-        initialized  = 1
-        n            = 0
-        ids[++n]     = $1
-    } else if (d == max_dislikes) {
-        ids[++n] = $1
-    }
-}
-END {
-    result = ""
-    for (i = 1; i <= n; i++) {
-        result = (result == "") ? ids[i] : result ", " ids[i]
-    }
-    print "Max dislikes video, ID: " result
-}
-' "$INPUT_FILE"
-
-# --- Task 4: Highest engagement rate: (likes + dislikes) / views ---
-# Skip rows where views == 0 to avoid division by zero
-awk -F',' '
-NR > 1 && $3 + 0 > 0 {
-    rate = ($4 + $5) / $3
-    if (!initialized || rate > max_rate) {
-        max_rate    = rate
-        initialized = 1
-        n           = 0
-        n++
-        ids[n]   = $1
-        dates[n] = $2
-    } else if (rate == max_rate) {
-        n++
-        ids[n]   = $1
-        dates[n] = $2
-    }
-}
-END {
-    for (i = 1; i <= n; i++) {
-        printf "Highest engagement rate video, ID: %s, dated: %s\n", ids[i], dates[i]
-    }
-}
-' "$INPUT_FILE"
-
-# --- Task 5: Least net sentiment rate: (likes - dislikes) / views ---
-# The least value means the most negative (smallest) rate
-# Skip rows where views == 0 to avoid division by zero
-awk -F',' '
-NR > 1 && $3 + 0 > 0 {
-    rate = ($4 - $5) / $3
-    if (!initialized || rate < min_rate) {
-        min_rate    = rate
-        initialized = 1
-        n           = 0
-        n++
-        ids[n]   = $1
-        dates[n] = $2
-    } else if (rate == min_rate) {
-        n++
-        ids[n]   = $1
-        dates[n] = $2
-    }
-}
-END {
-    for (i = 1; i <= n; i++) {
-        printf "Least sentiment rate video, ID: %s, dated: %s\n", ids[i], dates[i]
-    }
+    # Print all results
+    print  "Most frequent video, ID: "           most_freq_id
+    printf "Mean number of views: %.2f\n",       total_views / row_count
+    print  "Max dislikes video, ID: "            max_dislike_ids
+    print  "Highest engagement rate video, ID: " max_engagement_ids
+    print  "Least sentiment rate video, ID: "    min_sentiment_ids
 }
 ' "$INPUT_FILE"
