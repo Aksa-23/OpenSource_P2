@@ -8,19 +8,19 @@
 # --- Error Checking ---
 
 if [ $# -eq 0 ]; then
-    echo "ERROR: No input CSV file provided"
+    echo "ERROR: No input CSV file provided" >&2
     exit 1
 fi
 
 INPUT_FILE="$1"
 
 if [ ! -f "$INPUT_FILE" ]; then
-    echo "ERROR: Input file not found in the current directory"
+    echo "ERROR: Input file not found in the current directory" >&2
     exit 1
 fi
 
 if [ ! -s "$INPUT_FILE" ]; then
-    echo "ERROR: Empty file provided"
+    echo "ERROR: Empty file provided" >&2
     exit 1
 fi
 
