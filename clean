@@ -59,7 +59,7 @@ echo "video_id,publish_date,views,likes,dislikes,comments_disabled" > "$OUTPUT_F
 #   Step 3 - Drop rows with any empty/whitespace-only field (Clarification 1)
 #             (this also covers rows with no video_id)
 #   Step 4 - Drop rows where likes or dislikes are not valid positive integers
-#             (regex check is more robust than arithmetic, catches non-numeric values)
+#             (regex check catches zero and non-numeric values)
 #   Step 5 - Strip time from publish_date: 2009-09-18T15:36:33.000Z -> 2009-09-18
 #   Step 6 - Deduplicate: skip rows already seen (preserve first occurrence)
 #   Step 7 - Print 6 columns, excluding ratings_disabled
@@ -75,39 +75,44 @@ NR == 1 {
         if ($i == "dislikes")          dislikes_col          = i
         if ($i == "comments_disabled") comments_disabled_col = i
     }
-    next
 }
 
 NR > 1 {
-    # Step 2: discard rows with the wrong number of fields
-    if (NF != 7) next
+    # Step 2: only process rows with the correct number of fields
+    if (NF == 7) {
 
-    # Step 3: trim whitespace and discard row if any field is empty
-    # Per Clarification 1: delete rows with ANY empty field, not just wrong column count
-    # This also handles rows missing a video_id
-    has_empty = 0
-    for (i = 1; i <= NF; i++) {
-        gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
-        if ($i == "") {
-            has_empty = 1
-            break
+        # Step 3: trim whitespace and check every field is non-empty
+        # Per Clarification 1: rows with ANY empty field are dropped
+        # This also handles rows missing a video_id
+        has_empty = 0
+        for (i = 1; i <= NF; i++) {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
+            if ($i == "") {
+                has_empty = 1
+            }
+        }
+
+        if (!has_empty) {
+
+            # Step 4: only keep rows where likes and dislikes are positive integers
+            # Regex rejects zero, negative numbers, and non-numeric values
+            if ($likes_col ~ /^[1-9][0-9]*$/ && $dislikes_col ~ /^[1-9][0-9]*$/) {
+
+                # Step 5: strip time portion from publish_date (keep everything before "T")
+                split($publish_date_col, date_parts, "T")
+                $publish_date_col = date_parts[1]
+
+                # Step 6: build row string and only print if not seen before
+                row = $video_id_col OFS $publish_date_col OFS $views_col OFS $likes_col OFS $dislikes_col OFS $comments_disabled_col
+
+                if (!seen[row]) {
+                    seen[row] = 1
+
+                    # Step 7: print the 6 cleaned columns (ratings_disabled is excluded)
+                    print $video_id_col, $publish_date_col, $views_col, $likes_col, $dislikes_col, $comments_disabled_col
+                }
+            }
         }
     }
-    if (has_empty) next
-
-    # Step 4: discard rows where likes or dislikes are zero or non-numeric
-    # Regex ensures values are positive integers only
-    if ($likes_col !~ /^[1-9][0-9]*$/ || $dislikes_col !~ /^[1-9][0-9]*$/) next
-
-    # Step 5: strip time portion from publish_date (keep everything before "T")
-    split($publish_date_col, date_parts, "T")
-    $publish_date_col = date_parts[1]
-
-    # Step 6: deduplicate — skip if this exact row has been seen before
-    row = $video_id_col OFS $publish_date_col OFS $views_col OFS $likes_col OFS $dislikes_col OFS $comments_disabled_col
-    if (seen[row]++) next
-
-    # Step 7: print the 6 cleaned columns (ratings_disabled is excluded)
-    print $video_id_col, $publish_date_col, $views_col, $likes_col, $dislikes_col, $comments_disabled_col
 }
 ' "$INPUT_FILE" >> "$OUTPUT_FILE"

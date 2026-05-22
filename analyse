@@ -57,54 +57,55 @@ BEGIN {
     min_sentiment  = 2
 }
 
-NR == 1 {
-    # Detect column positions dynamically from the header row
-    for (i = 1; i <= NF; i++) {
-        if ($i == "video_id")     video_id_col     = i
-        if ($i == "publish_date") publish_date_col = i
-        if ($i == "views")        views_col        = i
-        if ($i == "likes")        likes_col        = i
-        if ($i == "dislikes")     dislikes_col     = i
-    }
-    next
-}
-
-NR > 1 {
-    # Task 1: count occurrences of each video_id
-    freq[$video_id_col]++
-
-    # Task 2: accumulate total views for mean calculation
-    total_views += $views_col
-    row_count++
-
-    # Task 3: track video with maximum dislikes (handle ties)
-    dislike_count = $dislikes_col + 0
-    if (dislike_count > max_dislikes) {
-        max_dislikes    = dislike_count
-        max_dislike_ids = $video_id_col
-    } else if (dislike_count == max_dislikes) {
-        max_dislike_ids = max_dislike_ids ", " $video_id_col
-    }
-
-    # Tasks 4 and 5: skip rows where views == 0 to avoid division by zero
-    if ($views_col + 0 > 0) {
-
-        # Task 4: highest engagement rate = (likes + dislikes) / views
-        engagement_rate = ($likes_col + $dislikes_col) / $views_col
-        if (engagement_rate > max_engagement) {
-            max_engagement     = engagement_rate
-            max_engagement_ids = $video_id_col ", dated: " $publish_date_col
-        } else if (engagement_rate == max_engagement) {
-            max_engagement_ids = max_engagement_ids "\nHighest engagement rate video, ID: " $video_id_col ", dated: " $publish_date_col
+{
+    if (NR == 1) {
+        # Detect column positions dynamically from the header row
+        for (i = 1; i <= NF; i++) {
+            if ($i == "video_id")     video_id_col     = i
+            if ($i == "publish_date") publish_date_col = i
+            if ($i == "views")        views_col        = i
+            if ($i == "likes")        likes_col        = i
+            if ($i == "dislikes")     dislikes_col     = i
         }
 
-        # Task 5: least net sentiment rate = (likes - dislikes) / views
-        sentiment_rate = ($likes_col - $dislikes_col) / $views_col
-        if (sentiment_rate < min_sentiment) {
-            min_sentiment     = sentiment_rate
-            min_sentiment_ids = $video_id_col ", dated: " $publish_date_col
-        } else if (sentiment_rate == min_sentiment) {
-            min_sentiment_ids = min_sentiment_ids "\nLeast sentiment rate video, ID: " $video_id_col ", dated: " $publish_date_col
+    } else {
+
+        # Task 1: count occurrences of each video_id
+        freq[$video_id_col]++
+
+        # Task 2: accumulate total views for mean calculation
+        total_views += $views_col
+        row_count++
+
+        # Task 3: track video with maximum dislikes (handle ties)
+        dislike_count = $dislikes_col + 0
+        if (dislike_count > max_dislikes) {
+            max_dislikes    = dislike_count
+            max_dislike_ids = $video_id_col
+        } else if (dislike_count == max_dislikes) {
+            max_dislike_ids = max_dislike_ids ", " $video_id_col
+        }
+
+        # Tasks 4 and 5: only process rows where views > 0 to avoid division by zero
+        if ($views_col + 0 > 0) {
+
+            # Task 4: highest engagement rate = (likes + dislikes) / views
+            engagement_rate = ($likes_col + $dislikes_col) / $views_col
+            if (engagement_rate > max_engagement) {
+                max_engagement     = engagement_rate
+                max_engagement_ids = $video_id_col ", dated: " $publish_date_col
+            } else if (engagement_rate == max_engagement) {
+                max_engagement_ids = max_engagement_ids "\nHighest engagement rate video, ID: " $video_id_col ", dated: " $publish_date_col
+            }
+
+            # Task 5: least net sentiment rate = (likes - dislikes) / views
+            sentiment_rate = ($likes_col - $dislikes_col) / $views_col
+            if (sentiment_rate < min_sentiment) {
+                min_sentiment     = sentiment_rate
+                min_sentiment_ids = $video_id_col ", dated: " $publish_date_col
+            } else if (sentiment_rate == min_sentiment) {
+                min_sentiment_ids = min_sentiment_ids "\nLeast sentiment rate video, ID: " $video_id_col ", dated: " $publish_date_col
+            }
         }
     }
 }
